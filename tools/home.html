@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Small Enough to Read: how Git works, in one short Python program</title>
+  <meta name="description" content="Learn how Git works by reading a working version control program from top to bottom. It’s {{COUNT}} lines of Python, and the real Git can open what it writes.">
+  <link rel="canonical" href="https://ardakocadoru.github.io/small-enough-to-read/">
+  <meta property="og:title" content="Small Enough to Read">
+  <meta property="og:description" content="Learn how Git works by reading a working version control program from top to bottom.">
+  <meta property="og:image" content="https://ardakocadoru.github.io/small-enough-to-read/assets/social.png">
+  <meta property="og:url" content="https://ardakocadoru.github.io/small-enough-to-read/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/home.js"></script>
+</head>
+<body class="home">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="name" href="./">Small Enough to Read</a>
+    <a href="https://github.com/ardakocadoru/small-enough-to-read">GitHub</a>
+  </header>
+  <main id="main">
+    <section class="intro">
+      <h1>This is a whole version control program</h1>
+      <div>
+        <p class="lead">It’s {{COUNT}} lines of Python, comments included. It saves history the way Git does, and the real Git can open what it writes. Read it once and you’ll know what Git is doing.</p>
+        <p class="actions"><a class="button" href="version-control/">Read the program</a> <a href="https://github.com/ardakocadoru/small-enough-to-read">View the source</a></p>
+      </div>
+    </section>
+    <section class="proof" aria-label="Which lines run">
+      <div class="commands">
+        <p id="ask">Mark the lines that run when you type</p>
+        <div role="group" aria-labelledby="ask">
+          <button type="button" data-command="init">init</button>
+          <button type="button" data-command="add">add</button>
+          <button type="button" data-command="commit">commit</button>
+          <button type="button" data-command="switch">switch</button>
+        </div>
+        <p role="status" id="count"></p>
+      </div>
+      <div class="paper"><pre class="small" aria-hidden="true">{{SMALL}}</pre></div>
+    </section>
+    <section class="plain">
+      <h2>How it’s made</h2>
+      <div>
+        <p>The marks above aren’t drawn by hand. We ran the program and recorded every line it used.</p>
+        <p>The code is original and follows <a href="https://git-scm.com/book/en/v2/Git-Internals-Git-Objects">Git’s documented file formats</a>. The tests make random histories and check that keep and Git agree on every one.</p>
+        <p>It leaves things out, and says so: no merging, no remotes, and no packed repositories. Use it to understand Git, not to replace it.</p>
+      </div>
+    </section>
+    <section class="plain">
+      <h2>Next programs</h2>
+      <div>
+        <p>One program is finished. These two are planned, under the same rule: short enough to read in one sitting, and able to work with the real thing.</p>
+        <ul>
+          <li><strong>A web server</strong> that any browser can open</li>
+          <li><strong>A database</strong> that opens SQLite files</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <p>Free under the MIT license. Git is a trademark of Software Freedom Conservancy, and SQLite of Hipp, Wyrick &amp; Company. This project isn’t connected to or endorsed by either of them.</p>
+    <p>This site has no cookies or trackers. It’s hosted on GitHub Pages, and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">GitHub logs visitors’ IP addresses</a> for security.</p>
+  </footer>
+</body>
+</html>

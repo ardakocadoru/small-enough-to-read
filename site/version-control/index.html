@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Git works: read a version control program in 508 lines of Python</title>
+  <meta name="description" content="Type a command and see exactly which lines run and which files appear in .git. Objects, trees, commits, the index and branches, in one short Python program.">
+  <link rel="canonical" href="https://ardakocadoru.github.io/small-enough-to-read/version-control/">
+  <meta property="og:title" content="How Git works, in 508 lines of Python">
+  <meta property="og:description" content="Type a command and see exactly which lines run and which files appear in .git.">
+  <meta property="og:image" content="https://ardakocadoru.github.io/small-enough-to-read/assets/social.png">
+  <meta property="og:url" content="https://ardakocadoru.github.io/small-enough-to-read/version-control/">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script type="module" src="reader.js"></script>
+</head>
+<body class="reader">
+  <a class="skip" href="#listing">Skip to the program</a>
+  <header class="top">
+    <a class="name" href="../">Small Enough to Read</a>
+    <a href="https://github.com/ardakocadoru/small-enough-to-read/blob/main/version-control/keep.py">GitHub</a>
+  </header>
+  <main>
+    <div class="head">
+      <h1>How Git works, in 508 lines</h1>
+      <p class="lead">keep is a small version control program that uses Git’s own file format. Follow a short session. Each step marks the lines that ran and shows what they left in the folder.</p>
+    </div>
+    <div class="desk">
+      <section class="steps" aria-label="The session" tabindex="0">
+        <ol>
+<li data-step="1"><h2><a href="#step-1">Start a repository</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep init</b>
+Started an empty repository</pre><p>A repository is a folder called .git. Everything keep knows is in there, as ordinary files.</p><p>HEAD says you’re on a branch called main. There’s no file for main yet, because it has nothing to point to.</p></div></li>
+<li data-step="2"><h2><a href="#step-2">Add a file</a></h2><div class="body"><p class="yours">First, you save <code>list.txt</code>:</p><pre class="typed">Buy milk</pre><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep add list.txt</b></pre><p>The content of list.txt becomes an object. Its name is the hash of what’s inside, so you’d get the same 40 characters on your own computer.</p><p>The object doesn’t know it was called list.txt. That’s written in the index, the list of what goes into the next commit.</p></div></li>
+<li data-step="3"><h2><a href="#step-3">Commit it</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep commit -m "Start a list"</b>
+[main 7f7df76] Start a list</pre><p>This writes two more objects. A tree lists the names in your folder, and a commit points to the tree and says who, when and why.</p><p>Then main gets its file. It holds the name of the commit and nothing else.</p></div></li>
+<li data-step="4"><h2><a href="#step-4">Change the file</a></h2><div class="body"><p class="yours">First, you save <code>list.txt</code>:</p><pre class="typed">Buy milk
+Buy bread</pre><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep status</b>
+On branch main
+
+Changed, but not added:
+  changed  list.txt</pre><p>Status hashes your files again and compares three lists: the last commit, the index, and what’s on disk.</p><p>Look at the folder. Nothing in .git changed, because status only reads.</p></div></li>
+<li data-step="5"><h2><a href="#step-5">Add it again</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep add list.txt</b></pre><p>The new object holds the whole file, not the line you added. People often think Git stores differences. At this level, it stores complete copies.</p><p>The old object stays where it was. That’s why you can go back.</p></div></li>
+<li data-step="6"><h2><a href="#step-6">Commit again</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep commit -m "Add bread"</b>
+[main 269f678] Add bread</pre><p>This commit has a parent line with the name of the first one. History is that chain, followed backwards.</p><p>If anyone edits an old commit, its hash changes, and every commit after it stops matching.</p></div></li>
+<li data-step="7"><h2><a href="#step-7">Make a branch</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep branch dinner</b></pre><p>A branch is a file with one commit’s name in it: 40 characters and a line break. That’s why branches are instant, however big the project is.</p></div></li>
+<li data-step="8"><h2><a href="#step-8">Switch to it</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep switch dinner</b>
+Switched to dinner</pre><p>Both branches point to the same commit, so none of your files need to change. Only HEAD does.</p></div></li>
+<li data-step="9"><h2><a href="#step-9">Add a folder</a></h2><div class="body"><p class="yours">First, you save <code>recipes/soup.txt</code>:</p><pre class="typed">Onions
+Lentils</pre><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep add .</b>
+<b>$ keep commit -m "Plan dinner"</b>
+[dinner a3b1232] Plan dinner</pre><p>The recipes folder gets a tree of its own, and the main tree points to it.</p><p>The dinner branch moves to the new commit. The main branch stays put.</p></div></li>
+<li data-step="10"><h2><a href="#step-10">Go back to main</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ keep switch main</b>
+Switched to main</pre><p>The recipes folder is gone from your files, and nothing is lost. Every object is still in .git, and the dinner branch still knows where to find them.</p></div></li>
+<li data-step="11"><h2><a href="#step-11">Open it in Git</a></h2><div class="body"><pre class="typed" tabindex="0" aria-label="What you type, and the answer"><b>$ git log --oneline --graph --all</b>
+* a3b1232 (dinner) Plan dinner
+* 269f678 (HEAD -&gt; main) Add bread
+* 7f7df76 Start a list
+<b>$ git fsck --full</b></pre><p>Now the real Git reads the same folder. It finds both branches and all three commits.</p><p>The second command checks every object. It prints nothing, because nothing is wrong.</p></div></li>
+        </ol>
+        <div class="ran" id="ran" hidden>
+          <h3>What ran, in order</h3>
+          <p id="calls"></p>
+        </div>
+        <div class="move" id="move" hidden>
+          <button type="button" id="back">Back</button>
+          <button type="button" id="next" class="button">Next step</button>
+        </div>
+      </section>
+      <section class="sheet" id="listing" aria-label="The program" tabindex="-1">
+        <p class="legend"><span>keep.py</span> <span role="status" id="count"></span></p>
+        <div class="paper"><pre class="code" tabindex="0" aria-label="keep.py"><span class="line" id="L1"><i class="s">"""keep: a version control program small enough to read.</i>
+</span><span class="line" id="L2">
+</span><span class="line" id="L3"><i class="s">It saves the history of a folder in the same format Git uses, so Git can open</i>
+</span><span class="line" id="L4"><i class="s">what keep writes. Read it from top to bottom. Every part uses only the parts</i>
+</span><span class="line" id="L5"><i class="s">above it.</i>
+</span><span class="line" id="L6">
+</span><span class="line" id="L7"><i class="s">    1. Objects      where everything is stored</i>
+</span><span class="line" id="L8"><i class="s">    2. The index    the list of what goes into the next commit</i>
+</span><span class="line" id="L9"><i class="s">    3. Trees        folders</i>
+</span><span class="line" id="L10"><i class="s">    4. Commits      a tree, plus who, when and why</i>
+</span><span class="line" id="L11"><i class="s">    5. Branches     names for commits</i>
+</span><span class="line" id="L12"><i class="s">    6. Files        the folder you're working in</i>
+</span><span class="line" id="L13"><i class="s">    7. Commands     what you type</i>
+</span><span class="line" id="L14"><i class="s">"""</i>
+</span><span class="line" id="L15">
+</span><span class="line" id="L16"><i class="k">import</i> hashlib
+</span><span class="line" id="L17"><i class="k">import</i> inspect
+</span><span class="line" id="L18"><i class="k">import</i> os
+</span><span class="line" id="L19"><i class="k">import</i> re
+</span><span class="line" id="L20"><i class="k">import</i> struct
+</span><span class="line" id="L21"><i class="k">import</i> sys
+</span><span class="line" id="L22"><i class="k">import</i> time
+</span><span class="line" id="L23"><i class="k">import</i> unicodedata
+</span><span class="line" id="L24"><i class="k">import</i> zlib
+</span><span class="line" id="L25"><i class="k">from</i> pathlib <i class="k">import</i> Path
+</span><span class="line" id="L26">
+</span><span class="line" id="L27">REPO = Path(<i class="s">".git"</i>)
+</span><span class="line" id="L28">FILE, PROGRAM, FOLDER = 0o100644, 0o100755, 0o40000
+</span><span class="line" id="L29">
+</span><span class="line" id="L30">
+</span><span class="line" id="L31"><i class="k">def</i> <i class="d">stop</i>(reason):
+</span><span class="line" id="L32">    sys.exit(<i class="s">f"</i><i class="s">keep: </i>{reason}<i class="s">"</i>)
+</span><span class="line" id="L33">
+</span><span class="line" id="L34">
+</span><span class="line" id="L35"><i class="c"># 1. Objects ------------------------------------------------------------------</i>
+</span><span class="line" id="L36"><i class="c">#</i>
+</span><span class="line" id="L37"><i class="c"># Everything is an object: files, folders and commits. An object's name is the</i>
+</span><span class="line" id="L38"><i class="c"># SHA-1 hash of its content. The same content always gets the same name, so it</i>
+</span><span class="line" id="L39"><i class="c"># is only stored once, and changing one byte gives a different name.</i>
+</span><span class="line" id="L40">
+</span><span class="line" id="L41">
+</span><span class="line" id="L42"><i class="k">def</i> <i class="d">name_object</i>(kind, content):
+</span><span class="line" id="L43">    data = <i class="s">f"</i>{kind}<i class="s"> </i>{len(content)}<i class="s">\0</i><i class="s">"</i>.encode() + content
+</span><span class="line" id="L44">    <i class="k">return</i> hashlib.sha1(data).hexdigest(), data
+</span><span class="line" id="L45">
+</span><span class="line" id="L46">
+</span><span class="line" id="L47"><i class="k">def</i> <i class="d">object_path</i>(name):
+</span><span class="line" id="L48">    <i class="k">if</i> <i class="k">not</i> re.fullmatch(<i class="s">"[0-9a-f]{40}"</i>, name):
+</span><span class="line" id="L49">        stop(<i class="s">f"</i>{name!r}<i class="s"> is not an object name</i><i class="s">"</i>)
+</span><span class="line" id="L50">    <i class="k">return</i> REPO / <i class="s">"objects"</i> / name[:2] / name[2:]
+</span><span class="line" id="L51">
+</span><span class="line" id="L52">
+</span><span class="line" id="L53"><i class="k">def</i> <i class="d">write_object</i>(kind, content):
+</span><span class="line" id="L54">    name, data = name_object(kind, content)
+</span><span class="line" id="L55">    path = object_path(name)
+</span><span class="line" id="L56">    <i class="k">if</i> <i class="k">not</i> path.exists():
+</span><span class="line" id="L57">        path.parent.mkdir(parents=<i class="k">True</i>, exist_ok=<i class="k">True</i>)
+</span><span class="line" id="L58">        <i class="c"># Write it under another name first. If the power fails halfway, no</i>
+</span><span class="line" id="L59">        <i class="c"># broken object is left with a name that says it's fine.</i>
+</span><span class="line" id="L60">        unfinished = path.with_suffix(<i class="s">".new"</i>)
+</span><span class="line" id="L61">        unfinished.write_bytes(zlib.compress(data))
+</span><span class="line" id="L62">        os.replace(unfinished, path)
+</span><span class="line" id="L63">    <i class="k">return</i> name
+</span><span class="line" id="L64">
+</span><span class="line" id="L65">
+</span><span class="line" id="L66"><i class="k">def</i> <i class="d">read_object</i>(name, expected=<i class="k">None</i>):
+</span><span class="line" id="L67">    path = object_path(name)
+</span><span class="line" id="L68">    <i class="k">if</i> <i class="k">not</i> path.exists():
+</span><span class="line" id="L69">        stop(<i class="s">f"</i><i class="s">object </i>{name}<i class="s"> is missing</i><i class="s">"</i>)
+</span><span class="line" id="L70">    <i class="c"># The name is also a checksum. If a byte went bad, we find out here.</i>
+</span><span class="line" id="L71">    <i class="k">try</i>:
+</span><span class="line" id="L72">        data = zlib.decompress(path.read_bytes())
+</span><span class="line" id="L73">    <i class="k">except</i> zlib.error:
+</span><span class="line" id="L74">        data = <i class="s">b""</i>
+</span><span class="line" id="L75">    <i class="k">if</i> hashlib.sha1(data).hexdigest() != name:
+</span><span class="line" id="L76">        stop(<i class="s">f"</i><i class="s">object </i>{name}<i class="s"> is damaged</i><i class="s">"</i>)
+</span><span class="line" id="L77">    header, _, content = data.partition(<i class="s">b"\0"</i>)
+</span><span class="line" id="L78">    kind = header.split()[0].decode()
+</span><span class="line" id="L79">    <i class="k">if</i> expected <i class="k">and</i> kind != expected:
+</span><span class="line" id="L80">        stop(<i class="s">f"</i><i class="s">object </i>{name}<i class="s"> is a </i>{kind}<i class="s">, not a </i>{expected}<i class="s">"</i>)
+</span><span class="line" id="L81">    <i class="k">return</i> kind, content
+</span><span class="line" id="L82">
+</span><span class="line" id="L83">
+</span><span class="line" id="L84"><i class="c"># 2. The index ----------------------------------------------------------------</i>
+</span><span class="line" id="L85"><i class="c">#</i>
+</span><span class="line" id="L86"><i class="c"># The index lists every file that goes into the next commit. "add" changes this</i>
+</span><span class="line" id="L87"><i class="c"># list and "commit" saves it. Here it's a dictionary: path -&gt; (mode, object).</i>
+</span><span class="line" id="L88"><i class="c"># On disk it's one binary file: a header, the entries, then a checksum.</i>
+</span><span class="line" id="L89">
+</span><span class="line" id="L90">
+</span><span class="line" id="L91"><i class="k">def</i> <i class="d">read_index</i>():
+</span><span class="line" id="L92">    path = REPO / <i class="s">"index"</i>
+</span><span class="line" id="L93">    <i class="k">if</i> <i class="k">not</i> path.exists():
+</span><span class="line" id="L94">        <i class="k">return</i> {}
+</span><span class="line" id="L95">    data = path.read_bytes()
+</span><span class="line" id="L96">    <i class="k">if</i> hashlib.sha1(data[:-20]).digest() != data[-20:]:
+</span><span class="line" id="L97">        stop(<i class="s">"the index is damaged"</i>)
+</span><span class="line" id="L98">    signature, version, count = struct.unpack(<i class="s">"&gt;4sLL"</i>, data[:12])
+</span><span class="line" id="L99">    <i class="k">if</i> signature != <i class="s">b"DIRC"</i> <i class="k">or</i> version != 2:
+</span><span class="line" id="L100">        stop(<i class="s">"this index is in a format keep can't read"</i>)
+</span><span class="line" id="L101">    index, start = {}, 12
+</span><span class="line" id="L102">    <i class="k">for</i> _ <i class="k">in</i> range(count):
+</span><span class="line" id="L103">        mode = struct.unpack(<i class="s">"&gt;L"</i>, data[start + 24 : start + 28])[0]
+</span><span class="line" id="L104">        name = data[start + 40 : start + 60].hex()
+</span><span class="line" id="L105">        flags = struct.unpack(<i class="s">"&gt;H"</i>, data[start + 60 : start + 62])[0]
+</span><span class="line" id="L106">        <i class="k">if</i> flags &amp; 0x3000:
+</span><span class="line" id="L107">            stop(<i class="s">"finish the merge with Git first"</i>)
+</span><span class="line" id="L108">        end = data.index(<i class="s">b"\0"</i>, start + 62)
+</span><span class="line" id="L109">        index[os.fsdecode(data[start + 62 : end])] = (mode, name)
+</span><span class="line" id="L110">        <i class="c"># Zeros fill each entry up to a multiple of 8 bytes.</i>
+</span><span class="line" id="L111">        start += (end - start + 8) // 8 * 8
+</span><span class="line" id="L112">    <i class="c"># Git may add extra sections. A small first letter means "don't go on</i>
+</span><span class="line" id="L113">    <i class="c"># unless you understand this one", and we don't.</i>
+</span><span class="line" id="L114">    <i class="k">while</i> start &lt; len(data) - 20:
+</span><span class="line" id="L115">        section, size = struct.unpack(<i class="s">"&gt;4sL"</i>, data[start : start + 8])
+</span><span class="line" id="L116">        <i class="k">if</i> section[:1].islower():
+</span><span class="line" id="L117">            stop(<i class="s">"this index is in a format keep can't read"</i>)
+</span><span class="line" id="L118">        start += 8 + size
+</span><span class="line" id="L119">    <i class="k">return</i> index
+</span><span class="line" id="L120">
+</span><span class="line" id="L121">
+</span><span class="line" id="L122"><i class="k">def</i> <i class="d">write_index</i>(index):
+</span><span class="line" id="L123">    data = struct.pack(<i class="s">"&gt;4sLL"</i>, <i class="s">b"DIRC"</i>, 2, len(index))
+</span><span class="line" id="L124">    <i class="k">for</i> path <i class="k">in</i> sorted(index, key=os.fsencode):
+</span><span class="line" id="L125">        mode, name = index[path]
+</span><span class="line" id="L126">        raw = os.fsencode(path)
+</span><span class="line" id="L127">        <i class="c"># Git also notes each file's size and times, to spot changes quickly.</i>
+</span><span class="line" id="L128">        <i class="c"># We leave those at zero, which makes Git compare the content instead.</i>
+</span><span class="line" id="L129">        entry = struct.pack(<i class="s">"&gt;6L"</i>, *[0] * 6) + struct.pack(<i class="s">"&gt;4L"</i>, mode, 0, 0, 0)
+</span><span class="line" id="L130">        entry += bytes.fromhex(name) + struct.pack(<i class="s">"&gt;H"</i>, min(len(raw), 0xFFF))
+</span><span class="line" id="L131">        entry += raw
+</span><span class="line" id="L132">        data += entry + <i class="s">b"\0"</i> * (8 - len(entry) % 8)
+</span><span class="line" id="L133">    data += hashlib.sha1(data).digest()
+</span><span class="line" id="L134">    <i class="c"># Creating the lock fails if it exists, so two programs can't both write.</i>
+</span><span class="line" id="L135">    lock = REPO / <i class="s">"index.lock"</i>
+</span><span class="line" id="L136">    <i class="k">try</i>:
+</span><span class="line" id="L137">        <i class="k">with</i> open(lock, <i class="s">"xb"</i>) <i class="k">as</i> file:
+</span><span class="line" id="L138">            file.write(data)
+</span><span class="line" id="L139">    <i class="k">except</i> FileExistsError:
+</span><span class="line" id="L140">        stop(<i class="s">f"</i><i class="s">another program is using this repository (</i>{lock}<i class="s"> exists)</i><i class="s">"</i>)
+</span><span class="line" id="L141">    os.replace(lock, REPO / <i class="s">"index"</i>)
+</span><span class="line" id="L142">
+</span><span class="line" id="L143">
+</span><span class="line" id="L144"><i class="c"># 3. Trees --------------------------------------------------------------------</i>
+</span><span class="line" id="L145"><i class="c">#</i>
+</span><span class="line" id="L146"><i class="c"># A tree is one folder: a list of names, each pointing to a file's object or to</i>
+</span><span class="line" id="L147"><i class="c"># another tree. A tree's name depends on everything inside it, so two folders</i>
+</span><span class="line" id="L148"><i class="c"># with the same name are the same all the way down.</i>
+</span><span class="line" id="L149">
+</span><span class="line" id="L150">
+</span><span class="line" id="L151"><i class="k">def</i> <i class="d">write_tree</i>(index, folder=<i class="s">""</i>):
+</span><span class="line" id="L152">    entries = {}
+</span><span class="line" id="L153">    <i class="k">for</i> path, entry <i class="k">in</i> index.items():
+</span><span class="line" id="L154">        <i class="k">if</i> path.startswith(folder):
+</span><span class="line" id="L155">            first, slash, _ = path[len(folder) :].partition(<i class="s">"/"</i>)
+</span><span class="line" id="L156">            <i class="k">if</i> <i class="k">not</i> slash:
+</span><span class="line" id="L157">                entries[first] = entry
+</span><span class="line" id="L158">            <i class="k">elif</i> first + slash <i class="k">not</i> <i class="k">in</i> entries:
+</span><span class="line" id="L159">                subtree = write_tree(index, folder + first + slash)
+</span><span class="line" id="L160">                entries[first + slash] = (FOLDER, subtree)
+</span><span class="line" id="L161">    content = <i class="s">b""</i>
+</span><span class="line" id="L162">    <i class="c"># Folders sort as if their names ended in a slash. Git insists on it.</i>
+</span><span class="line" id="L163">    <i class="k">for</i> name <i class="k">in</i> sorted(entries, key=os.fsencode):
+</span><span class="line" id="L164">        mode, target = entries[name]
+</span><span class="line" id="L165">        content += <i class="s">b"%o %s\0"</i> % (mode, os.fsencode(name.rstrip(<i class="s">"/"</i>)))
+</span><span class="line" id="L166">        content += bytes.fromhex(target)
+</span><span class="line" id="L167">    <i class="k">return</i> write_object(<i class="s">"tree"</i>, content)
+</span><span class="line" id="L168">
+</span><span class="line" id="L169">
+</span><span class="line" id="L170"><i class="k">def</i> <i class="d">read_tree</i>(name, folder=<i class="s">""</i>):
+</span><span class="line" id="L171">    _, content = read_object(name, <i class="s">"tree"</i>)
+</span><span class="line" id="L172">    files = {}
+</span><span class="line" id="L173">    <i class="k">while</i> content:
+</span><span class="line" id="L174">        entry, _, content = content.partition(<i class="s">b"\0"</i>)
+</span><span class="line" id="L175">        mode, _, raw = entry.partition(<i class="s">b" "</i>)
+</span><span class="line" id="L176">        mode, part = int(mode, 8), os.fsdecode(raw)
+</span><span class="line" id="L177">        target, content = content[:20].hex(), content[20:]
+</span><span class="line" id="L178">        <i class="k">if</i> <i class="k">not</i> is_safe(part):
+</span><span class="line" id="L179">            stop(<i class="s">f"</i><i class="s">refusing to use a file called </i>{part!r}<i class="s">"</i>)
+</span><span class="line" id="L180">        <i class="k">if</i> mode == FOLDER:
+</span><span class="line" id="L181">            files.update(read_tree(target, folder + part + <i class="s">"/"</i>))
+</span><span class="line" id="L182">        <i class="k">elif</i> mode <i class="k">in</i> (FILE, PROGRAM):
+</span><span class="line" id="L183">            files[folder + part] = (mode, target)
+</span><span class="line" id="L184">        <i class="k">else</i>:
+</span><span class="line" id="L185">            stop(<i class="s">f"</i>{folder + part}<i class="s"> is a link or a submodule</i><i class="s">"</i>)
+</span><span class="line" id="L186">    <i class="k">return</i> files
+</span><span class="line" id="L187">
+</span><span class="line" id="L188">
+</span><span class="line" id="L189"><i class="k">def</i> <i class="d">is_safe</i>(part):
+</span><span class="line" id="L190">    <i class="c"># Someone else may have made this tree. A name like ".." or ".git" could</i>
+</span><span class="line" id="L191">    <i class="c"># write outside the folder, or change the repository itself.</i>
+</span><span class="line" id="L192">    seen = <i class="s">""</i>.join(c <i class="k">for</i> c <i class="k">in</i> part <i class="k">if</i> c.isprintable()).rstrip(<i class="s">" ."</i>).lower()
+</span><span class="line" id="L193">    <i class="k">return</i> seen <i class="k">not</i> <i class="k">in</i> (<i class="s">""</i>, <i class="s">".git"</i>, <i class="s">"git~1"</i>) <i class="k">and</i> <i class="k">not</i> set(part) &amp; set(<i class="s">"/\\:"</i>)
+</span><span class="line" id="L194">
+</span><span class="line" id="L195">
+</span><span class="line" id="L196"><i class="c"># 4. Commits ------------------------------------------------------------------</i>
+</span><span class="line" id="L197"><i class="c">#</i>
+</span><span class="line" id="L198"><i class="c"># A commit is a few lines of text: the tree it saved, the commit before it, who</i>
+</span><span class="line" id="L199"><i class="c"># made it and when, and a message. History is just commits naming their parents.</i>
+</span><span class="line" id="L200">
+</span><span class="line" id="L201">
+</span><span class="line" id="L202"><i class="k">def</i> <i class="d">write_commit</i>(tree, parent, message):
+</span><span class="line" id="L203">    name = os.environ.get(<i class="s">"GIT_AUTHOR_NAME"</i>) <i class="k">or</i> <i class="s">"Someone"</i>
+</span><span class="line" id="L204">    email = os.environ.get(<i class="s">"GIT_AUTHOR_EMAIL"</i>) <i class="k">or</i> <i class="s">"someone@example.com"</i>
+</span><span class="line" id="L205">    who = re.sub(<i class="s">"[&lt;&gt;\n]"</i>, <i class="s">""</i>, name) + <i class="s">" &lt;"</i> + re.sub(<i class="s">"[&lt;&gt;\n]"</i>, <i class="s">""</i>, email) + <i class="s">"&gt;"</i>
+</span><span class="line" id="L206">    now = int(time.time())
+</span><span class="line" id="L207">    when = <i class="s">f"</i>{now}<i class="s"> </i>{time.strftime(<i class="s">'%z'</i>, time.localtime(now))}<i class="s">"</i>
+</span><span class="line" id="L208">    lines = [<i class="s">f"</i><i class="s">tree </i>{tree}<i class="s">"</i>]
+</span><span class="line" id="L209">    <i class="k">if</i> parent:
+</span><span class="line" id="L210">        lines.append(<i class="s">f"</i><i class="s">parent </i>{parent}<i class="s">"</i>)
+</span><span class="line" id="L211">    lines += [<i class="s">f"</i><i class="s">author </i>{who}<i class="s"> </i>{when}<i class="s">"</i>, <i class="s">f"</i><i class="s">committer </i>{who}<i class="s"> </i>{when}<i class="s">"</i>, <i class="s">""</i>, message]
+</span><span class="line" id="L212">    <i class="k">return</i> write_object(<i class="s">"commit"</i>, (<i class="s">"\n"</i>.join(lines) + <i class="s">"\n"</i>).encode())
+</span><span class="line" id="L213">
+</span><span class="line" id="L214">
+</span><span class="line" id="L215"><i class="k">def</i> <i class="d">read_commit</i>(name):
+</span><span class="line" id="L216">    _, content = read_object(name, <i class="s">"commit"</i>)
+</span><span class="line" id="L217">    header, _, message = content.decode(errors=<i class="s">"replace"</i>).partition(<i class="s">"\n\n"</i>)
+</span><span class="line" id="L218">    commit = {<i class="s">"message"</i>: message.strip()}
+</span><span class="line" id="L219">    <i class="k">for</i> line <i class="k">in</i> header.split(<i class="s">"\n"</i>):
+</span><span class="line" id="L220">        key, _, value = line.partition(<i class="s">" "</i>)
+</span><span class="line" id="L221">        <i class="c"># A merge has several parents. We follow the first.</i>
+</span><span class="line" id="L222">        commit.setdefault(key, value)
+</span><span class="line" id="L223">    <i class="k">return</i> commit
+</span><span class="line" id="L224">
+</span><span class="line" id="L225">
+</span><span class="line" id="L226"><i class="c"># 5. Branches -----------------------------------------------------------------</i>
+</span><span class="line" id="L227"><i class="c">#</i>
+</span><span class="line" id="L228"><i class="c"># A branch is a file holding the name of one commit. That's all it is. HEAD is a</i>
+</span><span class="line" id="L229"><i class="c"># file that says which branch you're on.</i>
+</span><span class="line" id="L230">
+</span><span class="line" id="L231">
+</span><span class="line" id="L232"><i class="k">def</i> <i class="d">branch_path</i>(branch):
+</span><span class="line" id="L233">    parts = branch.split(<i class="s">"/"</i>)
+</span><span class="line" id="L234">    <i class="k">if</i> <i class="k">not</i> all(re.fullmatch(<i class="s">r"(?a:\w[\w.-]*)"</i>, part) <i class="k">for</i> part <i class="k">in</i> parts):
+</span><span class="line" id="L235">        stop(<i class="s">f"</i>{branch!r}<i class="s"> won't work as a branch name</i><i class="s">"</i>)
+</span><span class="line" id="L236">    <i class="k">if</i> <i class="s">".."</i> <i class="k">in</i> branch <i class="k">or</i> any(part.endswith((<i class="s">"."</i>, <i class="s">".lock"</i>)) <i class="k">for</i> part <i class="k">in</i> parts):
+</span><span class="line" id="L237">        stop(<i class="s">f"</i>{branch!r}<i class="s"> won't work as a branch name</i><i class="s">"</i>)
+</span><span class="line" id="L238">    <i class="k">return</i> REPO / <i class="s">"refs"</i> / <i class="s">"heads"</i> / branch
+</span><span class="line" id="L239">
+</span><span class="line" id="L240">
+</span><span class="line" id="L241"><i class="k">def</i> <i class="d">read_head</i>():
+</span><span class="line" id="L242">    <i class="s">"""Return the current branch, or None, and the current commit, or None."""</i>
+</span><span class="line" id="L243">    head = (REPO / <i class="s">"HEAD"</i>).read_text().strip()
+</span><span class="line" id="L244">    <i class="k">if</i> <i class="k">not</i> head.startswith(<i class="s">"ref: refs/heads/"</i>):
+</span><span class="line" id="L245">        <i class="k">return</i> <i class="k">None</i>, head
+</span><span class="line" id="L246">    branch = head.removeprefix(<i class="s">"ref: refs/heads/"</i>)
+</span><span class="line" id="L247">    path = branch_path(branch)
+</span><span class="line" id="L248">    <i class="k">return</i> branch, path.read_text().strip() <i class="k">if</i> path.exists() <i class="k">else</i> <i class="k">None</i>
+</span><span class="line" id="L249">
+</span><span class="line" id="L250">
+</span><span class="line" id="L251"><i class="k">def</i> <i class="d">move_branch</i>(branch, commit):
+</span><span class="line" id="L252">    path = branch_path(branch) <i class="k">if</i> branch <i class="k">else</i> REPO / <i class="s">"HEAD"</i>
+</span><span class="line" id="L253">    path.parent.mkdir(parents=<i class="k">True</i>, exist_ok=<i class="k">True</i>)
+</span><span class="line" id="L254">    path.write_bytes(<i class="s">f"</i>{commit}<i class="s">\n</i><i class="s">"</i>.encode())
+</span><span class="line" id="L255">
+</span><span class="line" id="L256">
+</span><span class="line" id="L257"><i class="c"># 6. Files --------------------------------------------------------------------</i>
+</span><span class="line" id="L258"><i class="c">#</i>
+</span><span class="line" id="L259"><i class="c"># There are three versions of your folder: the last commit, the index, and the</i>
+</span><span class="line" id="L260"><i class="c"># files on disk. "status" is the difference between them.</i>
+</span><span class="line" id="L261">
+</span><span class="line" id="L262">
+</span><span class="line" id="L263"><i class="k">def</i> <i class="d">files_in_commit</i>(commit):
+</span><span class="line" id="L264">    <i class="k">return</i> read_tree(read_commit(commit)[<i class="s">"tree"</i>]) <i class="k">if</i> commit <i class="k">else</i> {}
+</span><span class="line" id="L265">
+</span><span class="line" id="L266">
+</span><span class="line" id="L267"><i class="k">def</i> <i class="d">files_on_disk</i>():
+</span><span class="line" id="L268">    found = set()
+</span><span class="line" id="L269">    <i class="k">for</i> folder, folders, files <i class="k">in</i> os.walk(<i class="s">"."</i>):
+</span><span class="line" id="L270">        links = [f <i class="k">for</i> f <i class="k">in</i> folders <i class="k">if</i> os.path.islink(os.path.join(folder, f))]
+</span><span class="line" id="L271">        folders[:] = [f <i class="k">for</i> f <i class="k">in</i> folders <i class="k">if</i> f != <i class="s">".git"</i> <i class="k">and</i> f <i class="k">not</i> <i class="k">in</i> links]
+</span><span class="line" id="L272">        <i class="k">for</i> file <i class="k">in</i> files + links:
+</span><span class="line" id="L273">            found.add(Path(folder, file).as_posix())
+</span><span class="line" id="L274">    <i class="k">return</i> found
+</span><span class="line" id="L275">
+</span><span class="line" id="L276">
+</span><span class="line" id="L277"><i class="k">def</i> <i class="d">describe</i>(path, before=<i class="k">None</i>):
+</span><span class="line" id="L278">    <i class="s">"""Return what the index would say about a file as it is now."""</i>
+</span><span class="line" id="L279">    <i class="k">if</i> os.path.islink(path):
+</span><span class="line" id="L280">        stop(<i class="s">f"</i>{path}<i class="s"> is a link, which keep doesn't support</i><i class="s">"</i>)
+</span><span class="line" id="L281">    <i class="k">if</i> os.name == <i class="s">"nt"</i>:
+</span><span class="line" id="L282">        <i class="c"># Windows doesn't mark programs, so keep whatever was there before.</i>
+</span><span class="line" id="L283">        mode = before[0] <i class="k">if</i> before <i class="k">else</i> FILE
+</span><span class="line" id="L284">    <i class="k">else</i>:
+</span><span class="line" id="L285">        mode = PROGRAM <i class="k">if</i> os.stat(path).st_mode &amp; 0o100 <i class="k">else</i> FILE
+</span><span class="line" id="L286">    <i class="k">return</i> mode, name_object(<i class="s">"blob"</i>, Path(path).read_bytes())[0]
+</span><span class="line" id="L287">
+</span><span class="line" id="L288">
+</span><span class="line" id="L289"><i class="k">def</i> <i class="d">fold</i>(path):
+</span><span class="line" id="L290">    <i class="c"># Some disks treat "A" and "a", or two ways of typing "é", as the same file.</i>
+</span><span class="line" id="L291">    <i class="c"># We assume every disk does. That's the safe mistake to make.</i>
+</span><span class="line" id="L292">    <i class="k">return</i> unicodedata.normalize(<i class="s">"NFC"</i>, path).casefold() + <i class="s">"/"</i>
+</span><span class="line" id="L293">
+</span><span class="line" id="L294">
+</span><span class="line" id="L295"><i class="k">def</i> <i class="d">compare</i>(old, new):
+</span><span class="line" id="L296">    changes = []
+</span><span class="line" id="L297">    <i class="k">for</i> path <i class="k">in</i> sorted({*old, *new}):
+</span><span class="line" id="L298">        <i class="k">if</i> path <i class="k">not</i> <i class="k">in</i> old:
+</span><span class="line" id="L299">            changes.append(<i class="s">f"</i><i class="s">new      </i>{path}<i class="s">"</i>)
+</span><span class="line" id="L300">        <i class="k">elif</i> path <i class="k">not</i> <i class="k">in</i> new:
+</span><span class="line" id="L301">            changes.append(<i class="s">f"</i><i class="s">deleted  </i>{path}<i class="s">"</i>)
+</span><span class="line" id="L302">        <i class="k">elif</i> old[path] != new[path]:
+</span><span class="line" id="L303">            changes.append(<i class="s">f"</i><i class="s">changed  </i>{path}<i class="s">"</i>)
+</span><span class="line" id="L304">    <i class="k">return</i> changes
+</span><span class="line" id="L305">
+</span><span class="line" id="L306">
+</span><span class="line" id="L307"><i class="k">def</i> <i class="d">find_changes</i>():
+</span><span class="line" id="L308">    <i class="s">"""Return what's in the index, what isn't yet, and what keep never saw."""</i>
+</span><span class="line" id="L309">    index, disk = read_index(), files_on_disk()
+</span><span class="line" id="L310">    now = {path: describe(path, index[path]) <i class="k">for</i> path <i class="k">in</i> index <i class="k">if</i> path <i class="k">in</i> disk}
+</span><span class="line" id="L311">    committed = files_in_commit(read_head()[1])
+</span><span class="line" id="L312">    <i class="k">return</i> compare(committed, index), compare(index, now), disk - index.keys()
+</span><span class="line" id="L313">
+</span><span class="line" id="L314">
+</span><span class="line" id="L315"><i class="c"># 7. Commands -----------------------------------------------------------------</i>
+</span><span class="line" id="L316">
+</span><span class="line" id="L317">
+</span><span class="line" id="L318"><i class="k">def</i> <i class="d">init</i>():
+</span><span class="line" id="L319">    <i class="s">"""Start keeping history in this folder"""</i>
+</span><span class="line" id="L320">    <i class="k">if</i> REPO.exists():
+</span><span class="line" id="L321">        stop(<i class="s">"this folder already has a repository"</i>)
+</span><span class="line" id="L322">    (REPO / <i class="s">"objects"</i>).mkdir(parents=<i class="k">True</i>)
+</span><span class="line" id="L323">    (REPO / <i class="s">"refs"</i> / <i class="s">"heads"</i>).mkdir(parents=<i class="k">True</i>)
+</span><span class="line" id="L324">    (REPO / <i class="s">"HEAD"</i>).write_bytes(<i class="s">b"ref: refs/heads/main\n"</i>)
+</span><span class="line" id="L325">    settings = <i class="s">"[core]\n\trepositoryformatversion = 0\n\tbare = false\n"</i>
+</span><span class="line" id="L326">    <i class="k">if</i> os.name == <i class="s">"nt"</i>:
+</span><span class="line" id="L327">        settings += <i class="s">"\tfilemode = false\n"</i>
+</span><span class="line" id="L328">    (REPO / <i class="s">"config"</i>).write_bytes(settings.encode())
+</span><span class="line" id="L329">    print(<i class="s">"Started an empty repository"</i>)
+</span><span class="line" id="L330">
+</span><span class="line" id="L331">
+</span><span class="line" id="L332"><i class="k">def</i> <i class="d">add</i>(*paths):
+</span><span class="line" id="L333">    <i class="s">"""Put files, or whole folders, in the next commit"""</i>
+</span><span class="line" id="L334">    index, disk = read_index(), files_on_disk()
+</span><span class="line" id="L335">    <i class="k">for</i> wanted <i class="k">in</i> paths <i class="k">or</i> stop(<i class="s">"say which files to add, or . for all"</i>):
+</span><span class="line" id="L336">        wanted = Path(wanted).as_posix()
+</span><span class="line" id="L337">        matches = {
+</span><span class="line" id="L338">            path
+</span><span class="line" id="L339">            <i class="k">for</i> path <i class="k">in</i> {*index, *disk}
+</span><span class="line" id="L340">            <i class="k">if</i> wanted <i class="k">in</i> (<i class="s">"."</i>, path) <i class="k">or</i> path.startswith(wanted + <i class="s">"/"</i>)
+</span><span class="line" id="L341">        }
+</span><span class="line" id="L342">        <i class="k">if</i> <i class="k">not</i> matches:
+</span><span class="line" id="L343">            stop(<i class="s">f"</i><i class="s">there is no file called </i>{wanted}<i class="s">"</i>)
+</span><span class="line" id="L344">        <i class="k">for</i> path <i class="k">in</i> matches:
+</span><span class="line" id="L345">            <i class="k">if</i> path <i class="k">not</i> <i class="k">in</i> disk:
+</span><span class="line" id="L346">                <i class="k">del</i> index[path]
+</span><span class="line" id="L347">                <i class="k">continue</i>
+</span><span class="line" id="L348">            mode, _ = describe(path, index.get(path))
+</span><span class="line" id="L349">            index[path] = mode, write_object(<i class="s">"blob"</i>, Path(path).read_bytes())
+</span><span class="line" id="L350">            <i class="c"># If a file became a folder, the file is gone.</i>
+</span><span class="line" id="L351">            <i class="k">for</i> parent <i class="k">in</i> Path(path).parents:
+</span><span class="line" id="L352">                index.pop(parent.as_posix(), <i class="k">None</i>)
+</span><span class="line" id="L353">    write_index(index)
+</span><span class="line" id="L354">
+</span><span class="line" id="L355">
+</span><span class="line" id="L356"><i class="k">def</i> <i class="d">status</i>():
+</span><span class="line" id="L357">    <i class="s">"""Show what has changed since the last commit"""</i>
+</span><span class="line" id="L358">    ready, waiting, unknown = find_changes()
+</span><span class="line" id="L359">    print(<i class="s">f"</i><i class="s">On branch </i>{read_head()[0] <i class="k">or</i> <i class="s">'(none)'</i>}<i class="s">"</i>)
+</span><span class="line" id="L360">    <i class="k">for</i> title, changes <i class="k">in</i> (
+</span><span class="line" id="L361">        (<i class="s">"In the next commit"</i>, ready),
+</span><span class="line" id="L362">        (<i class="s">"Changed, but not added"</i>, waiting),
+</span><span class="line" id="L363">        (<i class="s">"Not added yet"</i>, sorted(unknown)),
+</span><span class="line" id="L364">    ):
+</span><span class="line" id="L365">        <i class="k">if</i> changes:
+</span><span class="line" id="L366">            print(<i class="s">f"</i><i class="s">\n</i>{title}<i class="s">:</i><i class="s">"</i>)
+</span><span class="line" id="L367">            print(<i class="s">"\n"</i>.join(<i class="s">f"</i><i class="s">  </i>{change}<i class="s">"</i> <i class="k">for</i> change <i class="k">in</i> changes))
+</span><span class="line" id="L368">    <i class="k">if</i> <i class="k">not</i> (ready <i class="k">or</i> waiting <i class="k">or</i> unknown):
+</span><span class="line" id="L369">        print(<i class="s">"Nothing has changed"</i>)
+</span><span class="line" id="L370">
+</span><span class="line" id="L371">
+</span><span class="line" id="L372"><i class="k">def</i> <i class="d">commit</i>(option=<i class="k">None</i>, message=<i class="k">None</i>):
+</span><span class="line" id="L373">    <i class="s">"""Save the index as a commit: commit -m "why you did it" """</i>
+</span><span class="line" id="L374">    <i class="k">if</i> option != <i class="s">"-m"</i> <i class="k">or</i> <i class="k">not</i> (message <i class="k">or</i> <i class="s">""</i>).strip():
+</span><span class="line" id="L375">        stop(<i class="s">'say why, like this: commit -m "Fix the title"'</i>)
+</span><span class="line" id="L376">    <i class="k">if</i> (REPO / <i class="s">"MERGE_HEAD"</i>).exists():
+</span><span class="line" id="L377">        stop(<i class="s">"finish the merge with Git first"</i>)
+</span><span class="line" id="L378">    index = read_index()
+</span><span class="line" id="L379">    branch, parent = read_head()
+</span><span class="line" id="L380">    <i class="k">if</i> <i class="k">not</i> compare(files_in_commit(parent), index):
+</span><span class="line" id="L381">        stop(<i class="s">"there is nothing new to commit"</i>)
+</span><span class="line" id="L382">    name = write_commit(write_tree(index), parent, message.strip())
+</span><span class="line" id="L383">    move_branch(branch, name)
+</span><span class="line" id="L384">    print(<i class="s">f"</i><i class="s">[</i>{branch <i class="k">or</i> <i class="s">'no branch'</i>}<i class="s"> </i>{name[:7]}<i class="s">] </i>{message.strip()}<i class="s">"</i>)
+</span><span class="line" id="L385">
+</span><span class="line" id="L386">
+</span><span class="line" id="L387"><i class="k">def</i> <i class="d">log</i>():
+</span><span class="line" id="L388">    <i class="s">"""List the commits that led here, newest first"""</i>
+</span><span class="line" id="L389">    name = read_head()[1] <i class="k">or</i> stop(<i class="s">"there are no commits yet"</i>)
+</span><span class="line" id="L390">    <i class="k">while</i> name:
+</span><span class="line" id="L391">        commit = read_commit(name)
+</span><span class="line" id="L392">        author, seconds, _ = commit[<i class="s">"author"</i>].rsplit(<i class="s">" "</i>, 2)
+</span><span class="line" id="L393">        day = time.strftime(<i class="s">"%Y-%m-%d"</i>, time.localtime(int(seconds)))
+</span><span class="line" id="L394">        title = commit[<i class="s">"message"</i>].partition(<i class="s">"\n"</i>)[0]
+</span><span class="line" id="L395">        print(<i class="s">f"</i>{name[:7]}<i class="s">  </i>{day}<i class="s">  </i>{author.partition(<i class="s">' &lt;'</i>)[0]}<i class="s">  </i>{title}<i class="s">"</i>)
+</span><span class="line" id="L396">        name = commit.get(<i class="s">"parent"</i>)
+</span><span class="line" id="L397">
+</span><span class="line" id="L398">
+</span><span class="line" id="L399"><i class="k">def</i> <i class="d">branch</i>(name=<i class="k">None</i>):
+</span><span class="line" id="L400">    <i class="s">"""List the branches, or start one here: branch idea"""</i>
+</span><span class="line" id="L401">    current, commit = read_head()
+</span><span class="line" id="L402">    <i class="k">if</i> name:
+</span><span class="line" id="L403">        path = branch_path(name)
+</span><span class="line" id="L404">        <i class="c"># Branches are files, so "a" and "a/b" can't both exist.</i>
+</span><span class="line" id="L405">        <i class="k">if</i> path.exists() <i class="k">or</i> any(parent.is_file() <i class="k">for</i> parent <i class="k">in</i> path.parents):
+</span><span class="line" id="L406">            stop(<i class="s">f"</i><i class="s">another branch is in the way of </i>{name}<i class="s">"</i>)
+</span><span class="line" id="L407">        move_branch(name, commit <i class="k">or</i> stop(<i class="s">"make a commit first"</i>))
+</span><span class="line" id="L408">        <i class="k">return</i>
+</span><span class="line" id="L409">    folder = REPO / <i class="s">"refs"</i> / <i class="s">"heads"</i>
+</span><span class="line" id="L410">    <i class="k">for</i> path <i class="k">in</i> sorted(p <i class="k">for</i> p <i class="k">in</i> folder.rglob(<i class="s">"*"</i>) <i class="k">if</i> p.is_file()):
+</span><span class="line" id="L411">        found = path.relative_to(folder).as_posix()
+</span><span class="line" id="L412">        print(<i class="s">"*"</i> <i class="k">if</i> found == current <i class="k">else</i> <i class="s">" "</i>, found)
+</span><span class="line" id="L413">
+</span><span class="line" id="L414">
+</span><span class="line" id="L415"><i class="k">def</i> <i class="d">switch</i>(name=<i class="k">None</i>):
+</span><span class="line" id="L416">    <i class="s">"""Make this folder match another branch: switch idea"""</i>
+</span><span class="line" id="L417">    path = branch_path(name <i class="k">or</i> stop(<i class="s">"say which branch"</i>))
+</span><span class="line" id="L418">    <i class="k">if</i> <i class="k">not</i> path.is_file():
+</span><span class="line" id="L419">        stop(<i class="s">f"</i><i class="s">there is no branch called </i>{name}<i class="s">"</i>)
+</span><span class="line" id="L420">    ready, waiting, unknown = find_changes()
+</span><span class="line" id="L421">    <i class="k">if</i> ready <i class="k">or</i> waiting:
+</span><span class="line" id="L422">        stop(<i class="s">"commit your changes first, or they would be lost"</i>)
+</span><span class="line" id="L423">    index = read_index()
+</span><span class="line" id="L424">    wanted = files_in_commit(path.read_text().strip())
+</span><span class="line" id="L425">    <i class="k">for</i> new <i class="k">in</i> wanted.keys() - index.keys():
+</span><span class="line" id="L426">        <i class="k">for</i> old <i class="k">in</i> unknown:
+</span><span class="line" id="L427">            a, b = fold(new), fold(old)
+</span><span class="line" id="L428">            <i class="k">if</i> a.startswith(b) <i class="k">or</i> b.startswith(a):
+</span><span class="line" id="L429">                stop(<i class="s">f"</i>{old}<i class="s"> isn't in any commit and would be overwritten</i><i class="s">"</i>)
+</span><span class="line" id="L430">    <i class="c"># Read everything before touching a file, so a bad object can't leave the</i>
+</span><span class="line" id="L431">    <i class="c"># folder half changed.</i>
+</span><span class="line" id="L432">    updates = {
+</span><span class="line" id="L433">        file: read_object(entry[1], <i class="s">"blob"</i>)[1]
+</span><span class="line" id="L434">        <i class="k">for</i> file, entry <i class="k">in</i> wanted.items()
+</span><span class="line" id="L435">        <i class="k">if</i> index.get(file) != entry
+</span><span class="line" id="L436">    }
+</span><span class="line" id="L437">    <i class="k">for</i> file <i class="k">in</i> index.keys() - wanted.keys():
+</span><span class="line" id="L438">        os.remove(file)
+</span><span class="line" id="L439">        <i class="k">for</i> folder <i class="k">in</i> Path(file).parents:
+</span><span class="line" id="L440">            <i class="k">if</i> folder == Path(<i class="s">"."</i>) <i class="k">or</i> any(folder.iterdir()):
+</span><span class="line" id="L441">                <i class="k">break</i>
+</span><span class="line" id="L442">            folder.rmdir()
+</span><span class="line" id="L443">    <i class="k">for</i> file, content <i class="k">in</i> updates.items():
+</span><span class="line" id="L444">        Path(file).parent.mkdir(parents=<i class="k">True</i>, exist_ok=<i class="k">True</i>)
+</span><span class="line" id="L445">        Path(file).write_bytes(content)
+</span><span class="line" id="L446">        <i class="k">if</i> os.name != <i class="s">"nt"</i>:
+</span><span class="line" id="L447">            os.chmod(file, wanted[file][0] &amp; 0o777)
+</span><span class="line" id="L448">    write_index(wanted)
+</span><span class="line" id="L449">    (REPO / <i class="s">"HEAD"</i>).write_bytes(<i class="s">f"</i><i class="s">ref: refs/heads/</i>{name}<i class="s">\n</i><i class="s">"</i>.encode())
+</span><span class="line" id="L450">    print(<i class="s">f"</i><i class="s">Switched to </i>{name}<i class="s">"</i>)
+</span><span class="line" id="L451">
+</span><span class="line" id="L452">
+</span><span class="line" id="L453"><i class="k">def</i> <i class="d">show</i>(start=<i class="k">None</i>):
+</span><span class="line" id="L454">    <i class="s">"""Print any object, by the first few letters of its name: show 3f2a"""</i>
+</span><span class="line" id="L455">    <i class="k">if</i> <i class="k">not</i> re.fullmatch(<i class="s">"[0-9a-f]{4,40}"</i>, start <i class="k">or</i> <i class="s">""</i>):
+</span><span class="line" id="L456">        stop(<i class="s">"give at least the first 4 letters of an object's name"</i>)
+</span><span class="line" id="L457">    found = [p.name <i class="k">for</i> p <i class="k">in</i> (REPO / <i class="s">"objects"</i> / start[:2]).glob(<i class="s">"?"</i> * 38)]
+</span><span class="line" id="L458">    names = [start[:2] + p <i class="k">for</i> p <i class="k">in</i> found <i class="k">if</i> (start[:2] + p).startswith(start)]
+</span><span class="line" id="L459">    <i class="k">if</i> len(names) != 1:
+</span><span class="line" id="L460">        stop(<i class="s">f"</i>{len(names)}<i class="s"> objects start with </i>{start}<i class="s">"</i>)
+</span><span class="line" id="L461">    kind, content = read_object(names[0])
+</span><span class="line" id="L462">    print(<i class="s">f"</i>{kind}<i class="s"> </i>{names[0]}<i class="s">\n</i><i class="s">"</i>)
+</span><span class="line" id="L463">    <i class="k">while</i> kind == <i class="s">"tree"</i> <i class="k">and</i> content:
+</span><span class="line" id="L464">        entry, _, rest = content.partition(<i class="s">b"\0"</i>)
+</span><span class="line" id="L465">        print(os.fsdecode(entry), rest[:20].hex())
+</span><span class="line" id="L466">        content = rest[20:]
+</span><span class="line" id="L467">    print(content.decode(errors=<i class="s">"replace"</i>), end=<i class="s">""</i>)
+</span><span class="line" id="L468">
+</span><span class="line" id="L469">
+</span><span class="line" id="L470">COMMANDS = (init, add, status, commit, log, branch, switch, show)
+</span><span class="line" id="L471">
+</span><span class="line" id="L472">
+</span><span class="line" id="L473"><i class="k">def</i> <i class="d">check_repository</i>():
+</span><span class="line" id="L474">    <i class="s">"""Stop if keep would misread this repository."""</i>
+</span><span class="line" id="L475">    <i class="k">if</i> <i class="k">not</i> REPO.is_dir():
+</span><span class="line" id="L476">        stop(<i class="s">"there is no repository in this folder. Start one with: init"</i>)
+</span><span class="line" id="L477">    config = (REPO / <i class="s">"config"</i>).read_text(errors=<i class="s">"replace"</i>)
+</span><span class="line" id="L478">    <i class="k">if</i> <i class="k">not</i> re.search(<i class="s">r"repositoryformatversion\s*=\s*0\s"</i>, config):
+</span><span class="line" id="L479">        stop(<i class="s">"this repository is in a format keep can't read"</i>)
+</span><span class="line" id="L480">    <i class="c"># To save space, Git sometimes packs many objects into one file. Reading</i>
+</span><span class="line" id="L481">    <i class="c"># those is the biggest thing we left out.</i>
+</span><span class="line" id="L482">    packs = (REPO / <i class="s">"objects"</i> / <i class="s">"pack"</i>).glob(<i class="s">"*.pack"</i>)
+</span><span class="line" id="L483">    <i class="k">if</i> (REPO / <i class="s">"packed-refs"</i>).exists() <i class="k">or</i> any(packs):
+</span><span class="line" id="L484">        stop(<i class="s">"Git has packed this repository, and keep can't read packs"</i>)
+</span><span class="line" id="L485">
+</span><span class="line" id="L486">
+</span><span class="line" id="L487"><i class="k">def</i> <i class="d">main</i>(arguments):
+</span><span class="line" id="L488">    commands = {command.__name__: command <i class="k">for</i> command <i class="k">in</i> COMMANDS}
+</span><span class="line" id="L489">    <i class="k">if</i> <i class="k">not</i> arguments <i class="k">or</i> arguments[0] <i class="k">not</i> <i class="k">in</i> commands:
+</span><span class="line" id="L490">        <i class="k">for</i> name, command <i class="k">in</i> commands.items():
+</span><span class="line" id="L491">            print(<i class="s">f"</i>{name:<i class="s">8</i>}{command.__doc__.strip()}<i class="s">"</i>)
+</span><span class="line" id="L492">        sys.exit(1 <i class="k">if</i> arguments <i class="k">else</i> 0)
+</span><span class="line" id="L493">    command = commands[arguments[0]]
+</span><span class="line" id="L494">    <i class="k">if</i> command <i class="k">is</i> <i class="k">not</i> init:
+</span><span class="line" id="L495">        check_repository()
+</span><span class="line" id="L496">    <i class="k">try</i>:
+</span><span class="line" id="L497">        inspect.signature(command).bind(*arguments[1:])
+</span><span class="line" id="L498">    <i class="k">except</i> TypeError:
+</span><span class="line" id="L499">        stop(<i class="s">f"</i><i class="s">too many words after </i>{command.__name__}<i class="s">"</i>)
+</span><span class="line" id="L500">    <i class="k">try</i>:
+</span><span class="line" id="L501">        command(*arguments[1:])
+</span><span class="line" id="L502">    <i class="k">except</i> OSError <i class="k">as</i> error:
+</span><span class="line" id="L503">        stop(error)
+</span><span class="line" id="L504">
+</span><span class="line" id="L505">
+</span><span class="line" id="L506"><i class="k">if</i> __name__ == <i class="s">"__main__"</i>:
+</span><span class="line" id="L507">    sys.stdout.reconfigure(encoding=<i class="s">"utf-8"</i>)
+</span><span class="line" id="L508">    main(sys.argv[1:])
+</span></pre></div>
+        <div class="map" id="map" aria-hidden="true"></div>
+      </section>
+      <section class="folder" id="folder" aria-label="The folder after this step" tabindex="0">
+        <h2>The folder now</h2>
+        <noscript><p>Turn on JavaScript to see the files after each step.</p></noscript>
+        <div id="files"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="foot">
+    <p>Free under the MIT license. Git is a trademark of Software Freedom Conservancy. This project isn’t connected to or endorsed by the Git project.</p>
+  </footer>
+</body>
+</html>

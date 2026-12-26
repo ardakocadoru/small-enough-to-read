@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Small Enough to Read: how Git works, in one short Python program</title>
+  <meta name="description" content="Learn how Git works by reading a working version control program from top to bottom. It’s 508 lines of Python, and the real Git can open what it writes.">
+  <link rel="canonical" href="https://ardakocadoru.github.io/small-enough-to-read/">
+  <meta property="og:title" content="Small Enough to Read">
+  <meta property="og:description" content="Learn how Git works by reading a working version control program from top to bottom.">
+  <meta property="og:image" content="https://ardakocadoru.github.io/small-enough-to-read/assets/social.png">
+  <meta property="og:url" content="https://ardakocadoru.github.io/small-enough-to-read/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/home.js"></script>
+</head>
+<body class="home">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="name" href="./">Small Enough to Read</a>
+    <a href="https://github.com/ardakocadoru/small-enough-to-read">GitHub</a>
+  </header>
+  <main id="main">
+    <section class="intro">
+      <h1>This is a whole version control program</h1>
+      <div>
+        <p class="lead">It’s 508 lines of Python, comments included. It saves history the way Git does, and the real Git can open what it writes. Read it once and you’ll know what Git is doing.</p>
+        <p class="actions"><a class="button" href="version-control/">Read the program</a> <a href="https://github.com/ardakocadoru/small-enough-to-read">View the source</a></p>
+      </div>
+    </section>
+    <section class="proof" aria-label="Which lines run">
+      <div class="commands">
+        <p id="ask">Mark the lines that run when you type</p>
+        <div role="group" aria-labelledby="ask">
+          <button type="button" data-command="init">init</button>
+          <button type="button" data-command="add">add</button>
+          <button type="button" data-command="commit">commit</button>
+          <button type="button" data-command="switch">switch</button>
+        </div>
+        <p role="status" id="count"></p>
+      </div>
+      <div class="paper"><pre class="small" aria-hidden="true"><span>"""keep: a version control program small enough to read.
+</span><span>
+</span><span>It saves the history of a folder in the same format Git uses, so Git can open
+</span><span>what keep writes. Read it from top to bottom. Every part uses only the parts
+</span><span>above it.
+</span><span>
+</span><span>    1. Objects      where everything is stored
+</span><span>    2. The index    the list of what goes into the next commit
+</span><span>    3. Trees        folders
+</span><span>    4. Commits      a tree, plus who, when and why
+</span><span>    5. Branches     names for commits
+</span><span>    6. Files        the folder you're working in
+</span><span>    7. Commands     what you type
+</span><span>"""
+</span><span>
+</span><span>import hashlib
+</span><span>import inspect
+</span><span>import os
+</span><span>import re
+</span><span>import struct
+</span><span>import sys
+</span><span>import time
+</span><span>import unicodedata
+</span><span>import zlib
+</span><span>from pathlib import Path
+</span><span>
+</span><span>REPO = Path(".git")
+</span><span>FILE, PROGRAM, FOLDER = 0o100644, 0o100755, 0o40000
+</span><span>
+</span><span>
+</span><span>def stop(reason):
+</span><span>    sys.exit(f"keep: {reason}")
+</span><span>
+</span><span>
+</span><span># 1. Objects ------------------------------------------------------------------
+</span><span>#
+</span><span># Everything is an object: files, folders and commits. An object's name is the
+</span><span># SHA-1 hash of its content. The same content always gets the same name, so it
+</span><span># is only stored once, and changing one byte gives a different name.
+</span><span>
+</span><span>
+</span><span>def name_object(kind, content):
+</span><span>    data = f"{kind} {len(content)}\0".encode() + content
+</span><span>    return hashlib.sha1(data).hexdigest(), data
+</span><span>
+</span><span>
+</span><span>def object_path(name):
+</span><span>    if not re.fullmatch("[0-9a-f]{40}", name):
+</span><span>        stop(f"{name!r} is not an object name")
+</span><span>    return REPO / "objects" / name[:2] / name[2:]
+</span><span>
+</span><span>
+</span><span>def write_object(kind, content):
+</span><span>    name, data = name_object(kind, content)
+</span><span>    path = object_path(name)
+</span><span>    if not path.exists():
+</span><span>        path.parent.mkdir(parents=True, exist_ok=True)
+</span><span>        # Write it under another name first. If the power fails halfway, no
+</span><span>        # broken object is left with a name that says it's fine.
+</span><span>        unfinished = path.with_suffix(".new")
+</span><span>        unfinished.write_bytes(zlib.compress(data))
+</span><span>        os.replace(unfinished, path)
+</span><span>    return name
+</span><span>
+</span><span>
+</span><span>def read_object(name, expected=None):
+</span><span>    path = object_path(name)
+</span><span>    if not path.exists():
+</span><span>        stop(f"object {name} is missing")
+</span><span>    # The name is also a checksum. If a byte went bad, we find out here.
+</span><span>    try:
+</span><span>        data = zlib.decompress(path.read_bytes())
+</span><span>    except zlib.error:
+</span><span>        data = b""
+</span><span>    if hashlib.sha1(data).hexdigest() != name:
+</span><span>        stop(f"object {name} is damaged")
+</span><span>    header, _, content = data.partition(b"\0")
+</span><span>    kind = header.split()[0].decode()
+</span><span>    if expected and kind != expected:
+</span><span>        stop(f"object {name} is a {kind}, not a {expected}")
+</span><span>    return kind, content
+</span><span>
+</span><span>
+</span><span># 2. The index ----------------------------------------------------------------
+</span><span>#
+</span><span># The index lists every file that goes into the next commit. "add" changes this
+</span><span># list and "commit" saves it. Here it's a dictionary: path -&gt; (mode, object).
+</span><span># On disk it's one binary file: a header, the entries, then a checksum.
+</span><span>
+</span><span>
+</span><span>def read_index():
+</span><span>    path = REPO / "index"
+</span><span>    if not path.exists():
+</span><span>        return {}
+</span><span>    data = path.read_bytes()
+</span><span>    if hashlib.sha1(data[:-20]).digest() != data[-20:]:
+</span><span>        stop("the index is damaged")
+</span><span>    signature, version, count = struct.unpack("&gt;4sLL", data[:12])
+</span><span>    if signature != b"DIRC" or version != 2:
+</span><span>        stop("this index is in a format keep can't read")
+</span><span>    index, start = {}, 12
+</span><span>    for _ in range(count):
+</span><span>        mode = struct.unpack("&gt;L", data[start + 24 : start + 28])[0]
+</span><span>        name = data[start + 40 : start + 60].hex()
+</span><span>        flags = struct.unpack("&gt;H", data[start + 60 : start + 62])[0]
+</span><span>        if flags &amp; 0x3000:
+</span><span>            stop("finish the merge with Git first")
+</span><span>        end = data.index(b"\0", start + 62)
+</span><span>        index[os.fsdecode(data[start + 62 : end])] = (mode, name)
+</span><span>        # Zeros fill each entry up to a multiple of 8 bytes.
+</span><span>        start += (end - start + 8) // 8 * 8
+</span><span>    # Git may add extra sections. A small first letter means "don't go on
+</span><span>    # unless you understand this one", and we don't.
+</span><span>    while start &lt; len(data) - 20:
+</span><span>        section, size = struct.unpack("&gt;4sL", data[start : start + 8])
+</span><span>        if section[:1].islower():
+</span><span>            stop("this index is in a format keep can't read")
+</span><span>        start += 8 + size
+</span><span>    return index
+</span><span>
+</span><span>
+</span><span>def write_index(index):
+</span><span>    data = struct.pack("&gt;4sLL", b"DIRC", 2, len(index))
+</span><span>    for path in sorted(index, key=os.fsencode):
+</span><span>        mode, name = index[path]
+</span><span>        raw = os.fsencode(path)
+</span><span>        # Git also notes each file's size and times, to spot changes quickly.
+</span><span>        # We leave those at zero, which makes Git compare the content instead.
+</span><span>        entry = struct.pack("&gt;6L", *[0] * 6) + struct.pack("&gt;4L", mode, 0, 0, 0)
+</span><span>        entry += bytes.fromhex(name) + struct.pack("&gt;H", min(len(raw), 0xFFF))
+</span><span>        entry += raw
+</span><span>        data += entry + b"\0" * (8 - len(entry) % 8)
+</span><span>    data += hashlib.sha1(data).digest()
+</span><span>    # Creating the lock fails if it exists, so two programs can't both write.
+</span><span>    lock = REPO / "index.lock"
+</span><span>    try:
+</span><span>        with open(lock, "xb") as file:
+</span><span>            file.write(data)
+</span><span>    except FileExistsError:
+</span><span>        stop(f"another program is using this repository ({lock} exists)")
+</span><span>    os.replace(lock, REPO / "index")
+</span><span>
+</span><span>
+</span><span># 3. Trees --------------------------------------------------------------------
+</span><span>#
+</span><span># A tree is one folder: a list of names, each pointing to a file's object or to
+</span><span># another tree. A tree's name depends on everything inside it, so two folders
+</span><span># with the same name are the same all the way down.
+</span><span>
+</span><span>
+</span><span>def write_tree(index, folder=""):
+</span><span>    entries = {}
+</span><span>    for path, entry in index.items():
+</span><span>        if path.startswith(folder):
+</span><span>            first, slash, _ = path[len(folder) :].partition("/")
+</span><span>            if not slash:
+</span><span>                entries[first] = entry
+</span><span>            elif first + slash not in entries:
+</span><span>                subtree = write_tree(index, folder + first + slash)
+</span><span>                entries[first + slash] = (FOLDER, subtree)
+</span><span>    content = b""
+</span><span>    # Folders sort as if their names ended in a slash. Git insists on it.
+</span><span>    for name in sorted(entries, key=os.fsencode):
+</span><span>        mode, target = entries[name]
+</span><span>        content += b"%o %s\0" % (mode, os.fsencode(name.rstrip("/")))
+</span><span>        content += bytes.fromhex(target)
+</span><span>    return write_object("tree", content)
+</span><span>
+</span><span>
+</span><span>def read_tree(name, folder=""):
+</span><span>    _, content = read_object(name, "tree")
+</span><span>    files = {}
+</span><span>    while content:
+</span><span>        entry, _, content = content.partition(b"\0")
+</span><span>        mode, _, raw = entry.partition(b" ")
+</span><span>        mode, part = int(mode, 8), os.fsdecode(raw)
+</span><span>        target, content = content[:20].hex(), content[20:]
+</span><span>        if not is_safe(part):
+</span><span>            stop(f"refusing to use a file called {part!r}")
+</span><span>        if mode == FOLDER:
+</span><span>            files.update(read_tree(target, folder + part + "/"))
+</span><span>        elif mode in (FILE, PROGRAM):
+</span><span>            files[folder + part] = (mode, target)
+</span><span>        else:
+</span><span>            stop(f"{folder + part} is a link or a submodule")
+</span><span>    return files
+</span><span>
+</span><span>
+</span><span>def is_safe(part):
+</span><span>    # Someone else may have made this tree. A name like ".." or ".git" could
+</span><span>    # write outside the folder, or change the repository itself.
+</span><span>    seen = "".join(c for c in part if c.isprintable()).rstrip(" .").lower()
+</span><span>    return seen not in ("", ".git", "git~1") and not set(part) &amp; set("/\\:")
+</span><span>
+</span><span>
+</span><span># 4. Commits ------------------------------------------------------------------
+</span><span>#
+</span><span># A commit is a few lines of text: the tree it saved, the commit before it, who
+</span><span># made it and when, and a message. History is just commits naming their parents.
+</span><span>
+</span><span>
+</span><span>def write_commit(tree, parent, message):
+</span><span>    name = os.environ.get("GIT_AUTHOR_NAME") or "Someone"
+</span><span>    email = os.environ.get("GIT_AUTHOR_EMAIL") or "someone@example.com"
+</span><span>    who = re.sub("[&lt;&gt;\n]", "", name) + " &lt;" + re.sub("[&lt;&gt;\n]", "", email) + "&gt;"
+</span><span>    now = int(time.time())
+</span><span>    when = f"{now} {time.strftime('%z', time.localtime(now))}"
+</span><span>    lines = [f"tree {tree}"]
+</span><span>    if parent:
+</span><span>        lines.append(f"parent {parent}")
+</span><span>    lines += [f"author {who} {when}", f"committer {who} {when}", "", message]
+</span><span>    return write_object("commit", ("\n".join(lines) + "\n").encode())
+</span><span>
+</span><span>
+</span><span>def read_commit(name):
+</span><span>    _, content = read_object(name, "commit")
+</span><span>    header, _, message = content.decode(errors="replace").partition("\n\n")
+</span><span>    commit = {"message": message.strip()}
+</span><span>    for line in header.split("\n"):
+</span><span>        key, _, value = line.partition(" ")
+</span><span>        # A merge has several parents. We follow the first.
+</span><span>        commit.setdefault(key, value)
+</span><span>    return commit
+</span><span>
+</span><span>
+</span><span># 5. Branches -----------------------------------------------------------------
+</span><span>#
+</span><span># A branch is a file holding the name of one commit. That's all it is. HEAD is a
+</span><span># file that says which branch you're on.
+</span><span>
+</span><span>
+</span><span>def branch_path(branch):
+</span><span>    parts = branch.split("/")
+</span><span>    if not all(re.fullmatch(r"(?a:\w[\w.-]*)", part) for part in parts):
+</span><span>        stop(f"{branch!r} won't work as a branch name")
+</span><span>    if ".." in branch or any(part.endswith((".", ".lock")) for part in parts):
+</span><span>        stop(f"{branch!r} won't work as a branch name")
+</span><span>    return REPO / "refs" / "heads" / branch
+</span><span>
+</span><span>
+</span><span>def read_head():
+</span><span>    """Return the current branch, or None, and the current commit, or None."""
+</span><span>    head = (REPO / "HEAD").read_text().strip()
+</span><span>    if not head.startswith("ref: refs/heads/"):
+</span><span>        return None, head
+</span><span>    branch = head.removeprefix("ref: refs/heads/")
+</span><span>    path = branch_path(branch)
+</span><span>    return branch, path.read_text().strip() if path.exists() else None
+</span><span>
+</span><span>
+</span><span>def move_branch(branch, commit):
+</span><span>    path = branch_path(branch) if branch else REPO / "HEAD"
+</span><span>    path.parent.mkdir(parents=True, exist_ok=True)
+</span><span>    path.write_bytes(f"{commit}\n".encode())
+</span><span>
+</span><span>
+</span><span># 6. Files --------------------------------------------------------------------
+</span><span>#
+</span><span># There are three versions of your folder: the last commit, the index, and the
+</span><span># files on disk. "status" is the difference between them.
+</span><span>
+</span><span>
+</span><span>def files_in_commit(commit):
+</span><span>    return read_tree(read_commit(commit)["tree"]) if commit else {}
+</span><span>
+</span><span>
+</span><span>def files_on_disk():
+</span><span>    found = set()
+</span><span>    for folder, folders, files in os.walk("."):
+</span><span>        links = [f for f in folders if os.path.islink(os.path.join(folder, f))]
+</span><span>        folders[:] = [f for f in folders if f != ".git" and f not in links]
+</span><span>        for file in files + links:
+</span><span>            found.add(Path(folder, file).as_posix())
+</span><span>    return found
+</span><span>
+</span><span>
+</span><span>def describe(path, before=None):
+</span><span>    """Return what the index would say about a file as it is now."""
+</span><span>    if os.path.islink(path):
+</span><span>        stop(f"{path} is a link, which keep doesn't support")
+</span><span>    if os.name == "nt":
+</span><span>        # Windows doesn't mark programs, so keep whatever was there before.
+</span><span>        mode = before[0] if before else FILE
+</span><span>    else:
+</span><span>        mode = PROGRAM if os.stat(path).st_mode &amp; 0o100 else FILE
+</span><span>    return mode, name_object("blob", Path(path).read_bytes())[0]
+</span><span>
+</span><span>
+</span><span>def fold(path):
+</span><span>    # Some disks treat "A" and "a", or two ways of typing "é", as the same file.
+</span><span>    # We assume every disk does. That's the safe mistake to make.
+</span><span>    return unicodedata.normalize("NFC", path).casefold() + "/"
+</span><span>
+</span><span>
+</span><span>def compare(old, new):
+</span><span>    changes = []
+</span><span>    for path in sorted({*old, *new}):
+</span><span>        if path not in old:
+</span><span>            changes.append(f"new      {path}")
+</span><span>        elif path not in new:
+</span><span>            changes.append(f"deleted  {path}")
+</span><span>        elif old[path] != new[path]:
+</span><span>            changes.append(f"changed  {path}")
+</span><span>    return changes
+</span><span>
+</span><span>
+</span><span>def find_changes():
+</span><span>    """Return what's in the index, what isn't yet, and what keep never saw."""
+</span><span>    index, disk = read_index(), files_on_disk()
+</span><span>    now = {path: describe(path, index[path]) for path in index if path in disk}
+</span><span>    committed = files_in_commit(read_head()[1])
+</span><span>    return compare(committed, index), compare(index, now), disk - index.keys()
+</span><span>
+</span><span>
+</span><span># 7. Commands -----------------------------------------------------------------
+</span><span>
+</span><span>
+</span><span>def init():
+</span><span>    """Start keeping history in this folder"""
+</span><span>    if REPO.exists():
+</span><span>        stop("this folder already has a repository")
+</span><span>    (REPO / "objects").mkdir(parents=True)
+</span><span>    (REPO / "refs" / "heads").mkdir(parents=True)
+</span><span>    (REPO / "HEAD").write_bytes(b"ref: refs/heads/main\n")
+</span><span>    settings = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"
+</span><span>    if os.name == "nt":
+</span><span>        settings += "\tfilemode = false\n"
+</span><span>    (REPO / "config").write_bytes(settings.encode())
+</span><span>    print("Started an empty repository")
+</span><span>
+</span><span>
+</span><span>def add(*paths):
+</span><span>    """Put files, or whole folders, in the next commit"""
+</span><span>    index, disk = read_index(), files_on_disk()
+</span><span>    for wanted in paths or stop("say which files to add, or . for all"):
+</span><span>        wanted = Path(wanted).as_posix()
+</span><span>        matches = {
+</span><span>            path
+</span><span>            for path in {*index, *disk}
+</span><span>            if wanted in (".", path) or path.startswith(wanted + "/")
+</span><span>        }
+</span><span>        if not matches:
+</span><span>            stop(f"there is no file called {wanted}")
+</span><span>        for path in matches:
+</span><span>            if path not in disk:
+</span><span>                del index[path]
+</span><span>                continue
+</span><span>            mode, _ = describe(path, index.get(path))
+</span><span>            index[path] = mode, write_object("blob", Path(path).read_bytes())
+</span><span>            # If a file became a folder, the file is gone.
+</span><span>            for parent in Path(path).parents:
+</span><span>                index.pop(parent.as_posix(), None)
+</span><span>    write_index(index)
+</span><span>
+</span><span>
+</span><span>def status():
+</span><span>    """Show what has changed since the last commit"""
+</span><span>    ready, waiting, unknown = find_changes()
+</span><span>    print(f"On branch {read_head()[0] or '(none)'}")
+</span><span>    for title, changes in (
+</span><span>        ("In the next commit", ready),
+</span><span>        ("Changed, but not added", waiting),
+</span><span>        ("Not added yet", sorted(unknown)),
+</span><span>    ):
+</span><span>        if changes:
+</span><span>            print(f"\n{title}:")
+</span><span>            print("\n".join(f"  {change}" for change in changes))
+</span><span>    if not (ready or waiting or unknown):
+</span><span>        print("Nothing has changed")
+</span><span>
+</span><span>
+</span><span>def commit(option=None, message=None):
+</span><span>    """Save the index as a commit: commit -m "why you did it" """
+</span><span>    if option != "-m" or not (message or "").strip():
+</span><span>        stop('say why, like this: commit -m "Fix the title"')
+</span><span>    if (REPO / "MERGE_HEAD").exists():
+</span><span>        stop("finish the merge with Git first")
+</span><span>    index = read_index()
+</span><span>    branch, parent = read_head()
+</span><span>    if not compare(files_in_commit(parent), index):
+</span><span>        stop("there is nothing new to commit")
+</span><span>    name = write_commit(write_tree(index), parent, message.strip())
+</span><span>    move_branch(branch, name)
+</span><span>    print(f"[{branch or 'no branch'} {name[:7]}] {message.strip()}")
+</span><span>
+</span><span>
+</span><span>def log():
+</span><span>    """List the commits that led here, newest first"""
+</span><span>    name = read_head()[1] or stop("there are no commits yet")
+</span><span>    while name:
+</span><span>        commit = read_commit(name)
+</span><span>        author, seconds, _ = commit["author"].rsplit(" ", 2)
+</span><span>        day = time.strftime("%Y-%m-%d", time.localtime(int(seconds)))
+</span><span>        title = commit["message"].partition("\n")[0]
+</span><span>        print(f"{name[:7]}  {day}  {author.partition(' &lt;')[0]}  {title}")
+</span><span>        name = commit.get("parent")
+</span><span>
+</span><span>
+</span><span>def branch(name=None):
+</span><span>    """List the branches, or start one here: branch idea"""
+</span><span>    current, commit = read_head()
+</span><span>    if name:
+</span><span>        path = branch_path(name)
+</span><span>        # Branches are files, so "a" and "a/b" can't both exist.
+</span><span>        if path.exists() or any(parent.is_file() for parent in path.parents):
+</span><span>            stop(f"another branch is in the way of {name}")
+</span><span>        move_branch(name, commit or stop("make a commit first"))
+</span><span>        return
+</span><span>    folder = REPO / "refs" / "heads"
+</span><span>    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+</span><span>        found = path.relative_to(folder).as_posix()
+</span><span>        print("*" if found == current else " ", found)
+</span><span>
+</span><span>
+</span><span>def switch(name=None):
+</span><span>    """Make this folder match another branch: switch idea"""
+</span><span>    path = branch_path(name or stop("say which branch"))
+</span><span>    if not path.is_file():
+</span><span>        stop(f"there is no branch called {name}")
+</span><span>    ready, waiting, unknown = find_changes()
+</span><span>    if ready or waiting:
+</span><span>        stop("commit your changes first, or they would be lost")
+</span><span>    index = read_index()
+</span><span>    wanted = files_in_commit(path.read_text().strip())
+</span><span>    for new in wanted.keys() - index.keys():
+</span><span>        for old in unknown:
+</span><span>            a, b = fold(new), fold(old)
+</span><span>            if a.startswith(b) or b.startswith(a):
+</span><span>                stop(f"{old} isn't in any commit and would be overwritten")
+</span><span>    # Read everything before touching a file, so a bad object can't leave the
+</span><span>    # folder half changed.
+</span><span>    updates = {
+</span><span>        file: read_object(entry[1], "blob")[1]
+</span><span>        for file, entry in wanted.items()
+</span><span>        if index.get(file) != entry
+</span><span>    }
+</span><span>    for file in index.keys() - wanted.keys():
+</span><span>        os.remove(file)
+</span><span>        for folder in Path(file).parents:
+</span><span>            if folder == Path(".") or any(folder.iterdir()):
+</span><span>                break
+</span><span>            folder.rmdir()
+</span><span>    for file, content in updates.items():
+</span><span>        Path(file).parent.mkdir(parents=True, exist_ok=True)
+</span><span>        Path(file).write_bytes(content)
+</span><span>        if os.name != "nt":
+</span><span>            os.chmod(file, wanted[file][0] &amp; 0o777)
+</span><span>    write_index(wanted)
+</span><span>    (REPO / "HEAD").write_bytes(f"ref: refs/heads/{name}\n".encode())
+</span><span>    print(f"Switched to {name}")
+</span><span>
+</span><span>
+</span><span>def show(start=None):
+</span><span>    """Print any object, by the first few letters of its name: show 3f2a"""
+</span><span>    if not re.fullmatch("[0-9a-f]{4,40}", start or ""):
+</span><span>        stop("give at least the first 4 letters of an object's name")
+</span><span>    found = [p.name for p in (REPO / "objects" / start[:2]).glob("?" * 38)]
+</span><span>    names = [start[:2] + p for p in found if (start[:2] + p).startswith(start)]
+</span><span>    if len(names) != 1:
+</span><span>        stop(f"{len(names)} objects start with {start}")
+</span><span>    kind, content = read_object(names[0])
+</span><span>    print(f"{kind} {names[0]}\n")
+</span><span>    while kind == "tree" and content:
+</span><span>        entry, _, rest = content.partition(b"\0")
+</span><span>        print(os.fsdecode(entry), rest[:20].hex())
+</span><span>        content = rest[20:]
+</span><span>    print(content.decode(errors="replace"), end="")
+</span><span>
+</span><span>
+</span><span>COMMANDS = (init, add, status, commit, log, branch, switch, show)
+</span><span>
+</span><span>
+</span><span>def check_repository():
+</span><span>    """Stop if keep would misread this repository."""
+</span><span>    if not REPO.is_dir():
+</span><span>        stop("there is no repository in this folder. Start one with: init")
+</span><span>    config = (REPO / "config").read_text(errors="replace")
+</span><span>    if not re.search(r"repositoryformatversion\s*=\s*0\s", config):
+</span><span>        stop("this repository is in a format keep can't read")
+</span><span>    # To save space, Git sometimes packs many objects into one file. Reading
+</span><span>    # those is the biggest thing we left out.
+</span><span>    packs = (REPO / "objects" / "pack").glob("*.pack")
+</span><span>    if (REPO / "packed-refs").exists() or any(packs):
+</span><span>        stop("Git has packed this repository, and keep can't read packs")
+</span><span>
+</span><span>
+</span><span>def main(arguments):
+</span><span>    commands = {command.__name__: command for command in COMMANDS}
+</span><span>    if not arguments or arguments[0] not in commands:
+</span><span>        for name, command in commands.items():
+</span><span>            print(f"{name:8}{command.__doc__.strip()}")
+</span><span>        sys.exit(1 if arguments else 0)
+</span><span>    command = commands[arguments[0]]
+</span><span>    if command is not init:
+</span><span>        check_repository()
+</span><span>    try:
+</span><span>        inspect.signature(command).bind(*arguments[1:])
+</span><span>    except TypeError:
+</span><span>        stop(f"too many words after {command.__name__}")
+</span><span>    try:
+</span><span>        command(*arguments[1:])
+</span><span>    except OSError as error:
+</span><span>        stop(error)
+</span><span>
+</span><span>
+</span><span>if __name__ == "__main__":
+</span><span>    sys.stdout.reconfigure(encoding="utf-8")
+</span><span>    main(sys.argv[1:])
+</span></pre></div>
+    </section>
+    <section class="plain">
+      <h2>How it’s made</h2>
+      <div>
+        <p>The marks above aren’t drawn by hand. We ran the program and recorded every line it used.</p>
+        <p>The code is original and follows <a href="https://git-scm.com/book/en/v2/Git-Internals-Git-Objects">Git’s documented file formats</a>. The tests make random histories and check that keep and Git agree on every one.</p>
+        <p>It leaves things out, and says so: no merging, no remotes, and no packed repositories. Use it to understand Git, not to replace it.</p>
+      </div>
+    </section>
+    <section class="plain">
+      <h2>Next programs</h2>
+      <div>
+        <p>One program is finished. These two are planned, under the same rule: short enough to read in one sitting, and able to work with the real thing.</p>
+        <ul>
+          <li><strong>A web server</strong> that any browser can open</li>
+          <li><strong>A database</strong> that opens SQLite files</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <p>Free under the MIT license. Git is a trademark of Software Freedom Conservancy, and SQLite of Hipp, Wyrick &amp; Company. This project isn’t connected to or endorsed by either of them.</p>
+    <p>This site has no cookies or trackers. It’s hosted on GitHub Pages, and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">GitHub logs visitors’ IP addresses</a> for security.</p>
+  </footer>
+</body>
+</html>

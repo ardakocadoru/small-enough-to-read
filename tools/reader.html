@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Git works: read a version control program in {{COUNT}} lines of Python</title>
+  <meta name="description" content="Type a command and see exactly which lines run and which files appear in .git. Objects, trees, commits, the index and branches, in one short Python program.">
+  <link rel="canonical" href="https://ardakocadoru.github.io/small-enough-to-read/version-control/">
+  <meta property="og:title" content="How Git works, in {{COUNT}} lines of Python">
+  <meta property="og:description" content="Type a command and see exactly which lines run and which files appear in .git.">
+  <meta property="og:image" content="https://ardakocadoru.github.io/small-enough-to-read/assets/social.png">
+  <meta property="og:url" content="https://ardakocadoru.github.io/small-enough-to-read/version-control/">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script type="module" src="reader.js"></script>
+</head>
+<body class="reader">
+  <a class="skip" href="#listing">Skip to the program</a>
+  <header class="top">
+    <a class="name" href="../">Small Enough to Read</a>
+    <a href="https://github.com/ardakocadoru/small-enough-to-read/blob/main/version-control/keep.py">GitHub</a>
+  </header>
+  <main>
+    <div class="head">
+      <h1>How Git works, in {{COUNT}} lines</h1>
+      <p class="lead">keep is a small version control program that uses Git’s own file format. Follow a short session. Each step marks the lines that ran and shows what they left in the folder.</p>
+    </div>
+    <div class="desk">
+      <section class="steps" aria-label="The session" tabindex="0">
+        <ol>
+{{STEPS}}        </ol>
+        <div class="ran" id="ran" hidden>
+          <h3>What ran, in order</h3>
+          <p id="calls"></p>
+        </div>
+        <div class="move" id="move" hidden>
+          <button type="button" id="back">Back</button>
+          <button type="button" id="next" class="button">Next step</button>
+        </div>
+      </section>
+      <section class="sheet" id="listing" aria-label="The program" tabindex="-1">
+        <p class="legend"><span>keep.py</span> <span role="status" id="count"></span></p>
+        <div class="paper"><pre class="code" tabindex="0" aria-label="keep.py">{{LISTING}}</pre></div>
+        <div class="map" id="map" aria-hidden="true"></div>
+      </section>
+      <section class="folder" id="folder" aria-label="The folder after this step" tabindex="0">
+        <h2>The folder now</h2>
+        <noscript><p>Turn on JavaScript to see the files after each step.</p></noscript>
+        <div id="files"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="foot">
+    <p>Free under the MIT license. Git is a trademark of Software Freedom Conservancy. This project isn’t connected to or endorsed by the Git project.</p>
+  </footer>
+</body>
+</html>
